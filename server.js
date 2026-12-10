@@ -49,6 +49,8 @@ async function main(req,res){
       const x=await body(req),ids=Array.isArray(x.serviceIds)?x.serviceIds:[x.serviceId];
       for(const [field,label,max] of [['petName','Pet name',80],['petSize','Pet size',20],['name','Full name',100]])if(typeof x[field]!=='string'||!x[field].trim()||x[field].length>max)return json(res,400,{error:`Please enter a valid ${label.toLowerCase()}.`});
       if(!['Small','Medium','Large','Extra large'].includes(x.petSize))return json(res,400,{error:'Please choose a valid pet size.'});
+      const age=x.age==null?'':String(x.age).trim();
+      if(age&&!/^\d+$/.test(age))return json(res,400,{error:'Age must be a non-negative whole number.'});
       const requestKey=x.requestKey||req.headers['idempotency-key']||crypto.randomUUID();
       if(typeof requestKey!=='string'||requestKey.length<8||requestKey.length>120)return json(res,400,{error:'Please refresh the booking form and try again.'});
       const result=storage.createBooking(requestKey,current=>{
@@ -56,7 +58,7 @@ async function main(req,res){
         if(!services.length||services.length!==ids.length)throw Object.assign(new Error('Please choose one or more available services.'),{statusCode:400});
         const duration=selectionDuration(services);
         if(!slotList(x.date,current,duration).includes(x.time))return null;
-        return {id:crypto.randomUUID(),reference:ref(),token:secureToken(),serviceId:services[0].id,serviceIds:services.map(s=>s.id),services:services.map(s=>s.name),service:services.map(s=>s.name).join(' + '),price:services.reduce((sum,s)=>sum+s.price,0),duration,petName:text(x.petName,80),petSize:x.petSize,breed:text(x.breed,80),age:text(x.age,40),needs:text(x.needs,500),date:x.date,time:x.time,name:text(x.name,100),phone:text(x.phone,40),comments:text(x.comments,1000),status:'PENDING',createdAt:new Date().toISOString()};
+        return {id:crypto.randomUUID(),reference:ref(),token:secureToken(),serviceId:services[0].id,serviceIds:services.map(s=>s.id),services:services.map(s=>s.name),service:services.map(s=>s.name).join(' + '),price:services.reduce((sum,s)=>sum+s.price,0),duration,petName:text(x.petName,80),petSize:x.petSize,breed:text(x.breed,80),age,needs:text(x.needs,500),date:x.date,time:x.time,name:text(x.name,100),phone:text(x.phone,40),comments:text(x.comments,1000),status:'PENDING',createdAt:new Date().toISOString()};
       });
       if(!result.booking)return json(res,409,{error:'That time has just been taken. Please choose another slot.'});
       const b=result.booking;
